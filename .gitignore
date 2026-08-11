@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+crp_cache.db
+crp_info.db
+data/
+.env
+.DS_Store

@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  crp-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crp-info-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:////app/data/crp_cache.db
+    volumes:
+      - crp_data:/app/data
+    restart: always
+
+volumes:
+  crp_data:
