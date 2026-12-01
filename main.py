@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Depends, Query, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -17,6 +18,20 @@ app = FastAPI(
     description="API para verificação de CRP/CPF/CNPJ com sistema de cache read-through integrado ao CFP",
     version="2.0.0",
     lifespan=lifespan
+)
+
+origins = [
+    "http://177.101.139.151",
+    "https://177.101.139.151",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_origin_regex=r"https?://([a-zA-Z0-9-]+\.)*prontuare\.com",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 @app.get("/")
@@ -70,6 +85,10 @@ async def consultar(
                 save_to_cache(db, item)
 
             encontrados = search_cache(db, crp=crp, cpf=cpf, cnpj=cnpj, nome=nome, regiao=regiao)
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=503, detail="Consulta ao conselho temporariamente indisponível.")
         finally:
             await scraper.stop()
 
