@@ -61,21 +61,38 @@ async def consultar(
     encontrados = []
 
     if not force_refresh:
-        encontrados = search_cache(db, crp=crp, cpf=cpf, cnpj=cnpj, nome=nome, regiao=regiao)
+        encontrados = search_cache(db, crp=crp, cpf=cpf, cnpj=cnpj, nome=nome, regiao=regiao, tipo=tipo)
 
     if not encontrados:
         fonte = "cfp_live"
         scraper = CFPScraper()
         try:
             await scraper.start()
-            raw_results = await scraper.search_cfp(
-                tipo=tipo,
-                regiao=regiao or "",
-                nome=nome or "",
-                cpf=cpf or "",
-                cnpj=cnpj or "",
-                registro=crp or ""
-            )
+            registro_candidates = [crp or ""]
+            if crp and "/" in crp:
+                reg_part, regis_part = crp.strip().split("/", 1)
+                reg_fmt = reg_part.strip().zfill(2)
+                regis_clean = regis_part.strip()
+                if regis_clean.isdigit():
+                    unpadded = regis_clean.lstrip("0") or "0"
+                    registro_candidates = [f"{reg_fmt}/{regis_clean}"]
+                    for candidate in (f"{reg_fmt}/{unpadded}", f"{reg_fmt}/{unpadded.zfill(5)}" if len(unpadded) < 5 else None):
+                        if candidate and candidate not in registro_candidates:
+                            registro_candidates.append(candidate)
+
+            raw_results = []
+            for candidate in registro_candidates:
+                raw_results = await scraper.search_cfp(
+                    tipo=tipo,
+                    regiao=regiao or "",
+                    nome=nome or "",
+                    cpf=cpf or "",
+                    cnpj=cnpj or "",
+                    registro=candidate
+                )
+                if raw_results:
+                    break
+
             for item in raw_results:
                 codigo = item.get("codigo")
                 if codigo:
@@ -84,7 +101,7 @@ async def consultar(
                         item["detalhes"] = details
                 save_to_cache(db, item)
 
-            encontrados = search_cache(db, crp=crp, cpf=cpf, cnpj=cnpj, nome=nome, regiao=regiao)
+            encontrados = search_cache(db, crp=crp, cpf=cpf, cnpj=cnpj, nome=nome, regiao=regiao, tipo=tipo)
         except HTTPException:
             raise
         except Exception:

@@ -79,21 +79,18 @@ class CFPScraper:
         
         loop = asyncio.get_event_loop()
         def fetch():
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:
                 return json.loads(resp.read().decode("utf-8"))
 
-        try:
-            results = await loop.run_in_executor(None, fetch)
-            if isinstance(results, list):
-                out = []
-                for r in results:
-                    r["tipo"] = tipo.upper()
-                    r["regiao"] = reg_clean or r.get("regiao", "")
-                    out.append(r)
-                return out
-            return []
-        except Exception:
-            return []
+        results = await loop.run_in_executor(None, fetch)
+        if not isinstance(results, list):
+            raise RuntimeError("Unexpected CFP response")
+        out = []
+        for r in results:
+            r["tipo"] = tipo.upper()
+            r["regiao"] = reg_clean or r.get("regiao", "")
+            out.append(r)
+        return out
 
     async def get_details(self, codigo):
         if not codigo:
@@ -104,7 +101,7 @@ class CFPScraper:
         
         loop = asyncio.get_event_loop()
         def fetch():
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:
                 return json.loads(resp.read().decode("utf-8"))
 
         try:

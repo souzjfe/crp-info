@@ -1,7 +1,7 @@
 import os
 import json
 from datetime import datetime, timezone
-from sqlalchemy import create_engine, Column, String, DateTime, Text, Index
+from sqlalchemy import create_engine, Column, String, DateTime, Text, Index, func
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./crp_cache.db")
@@ -100,21 +100,29 @@ def save_to_cache(db_session, data: dict):
     db_session.refresh(obj)
     return obj
 
-def search_cache(db_session, crp: str = None, cpf: str = None, cnpj: str = None, nome: str = None, regiao: str = None):
+def search_cache(db_session, crp: str = None, cpf: str = None, cnpj: str = None, nome: str = None, regiao: str = None, tipo: str = None):
     query = db_session.query(CRPCache)
+
+    if tipo:
+        query = query.filter(CRPCache.tipo == tipo.upper())
 
     if crp:
         crp_clean = crp.replace(".", "").replace("-", "").strip()
         if "/" in crp_clean:
             reg, regis = crp_clean.split("/", 1)
             reg_fmt = reg.zfill(2)
-            regis_clean = regis.lstrip("0")
+            regis_clean = regis.lstrip("0") or "0"
             query = query.filter(
-                (CRPCache.regiao == reg_fmt) & 
-                ((CRPCache.registro == regis_clean) | (CRPCache.registro == regis))
+                (CRPCache.regiao == reg_fmt) &
+                ((func.ltrim(CRPCache.registro, "0") == regis_clean) | (CRPCache.registro == regis))
             )
         else:
-            query = query.filter((CRPCache.registro == crp_clean) | (CRPCache.crp_completo == crp_clean))
+            crp_unpadded = crp_clean.lstrip("0") or "0"
+            query = query.filter(
+                (func.ltrim(CRPCache.registro, "0") == crp_unpadded) |
+                (CRPCache.registro == crp_clean) |
+                (CRPCache.crp_completo == crp_clean)
+            )
 
     if cpf:
         cpf_clean = cpf.replace(".", "").replace("-", "").strip()
